@@ -1,0 +1,25 @@
+name: Test and capture dashboard
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run tests and loopback benchmark
+        run: |
+          python3 -m unittest -v
+          python3 benchmark.py --transport http --workers 4 --requests 100
+      - name: Capture the live dashboard
+        run: |
+          python3 -m venv "$RUNNER_TEMP/capture-venv"
+          source "$RUNNER_TEMP/capture-venv/bin/activate"
+          pip install playwright==1.57.0
+          playwright install --with-deps chromium
+          python capture.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dashboard
+          path: dashboard.png

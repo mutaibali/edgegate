@@ -1,0 +1,77 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EdgeGate</title><style>
+:root {color-scheme:dark;--accent:#edae75;--bg:#0c1016;--panel:#141b25;--line:#273241;--muted:#a4b3c6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f3f7fc;font:15px system-ui,sans-serif}
+header{border-bottom:1px solid var(--line);padding:20px max(24px,calc((100% - 1250px)/2));display:flex;justify-content:space-between;gap:16px}
+header span{color:var(--accent);font:13px ui-monospace,monospace}
+main{max-width:1298px;margin:auto;padding:32px 24px}h1{font-size:43px;letter-spacing:-.045em;margin:4px 0}
+p{color:var(--muted);margin:8px 0 26px}#metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+.metric,article,form{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.metric strong{display:block;font:28px ui-monospace,monospace;color:var(--accent);margin-top:9px}
+.metric span, label{color:var(--muted);font-size:13px}
+.grid{display:grid;grid-template-columns:2.5fr 1fr;gap:18px}article,form{margin-bottom:14px}article{overflow:auto}
+h2{font-size:16px;margin:0 0 12px}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}
+th{color:var(--muted);font-weight:500;font-size:12px}td,th{padding:10px 8px;border-top:1px solid var(--line)}td:first-child{font-family:ui-monospace,monospace}
+label{display:block;margin:9px 0}input,select,button{display:block;width:100%;margin-top:5px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:inherit;padding:8px;font:inherit}
+button{background:var(--accent);color:#12171e;font-weight:700;cursor:pointer;margin-top:12px}
+#feedback{color:var(--accent);min-height:22px;margin:0 0 10px;overflow-wrap:anywhere}
+@media(max-width:760px){.grid{grid-template-columns:1fr}#metrics{grid-template-columns:repeat(2,1fr)}}
+</style></head><body><header><strong>INTEGRATION OPERATIONS</strong><span>● Local sandbox</span></header>
+<main><h1>EdgeGate</h1><p>Manage tenant policies and trace routing decisions.</p><div id="metrics"></div>
+<div class="grid"><section id="tables"></section><aside><div id="feedback" role="status"></div><form data-action="request"><h2>Send a test request</h2><label>Tenant<input required name="tenant" type="text" value="atlas"></label><label>Demo key<input required name="key" type="password" value="atlas-demo"></label><button type="submit">Send a test request</button></form><form data-action="policy"><h2>Save tenant policy</h2><label>Tenant<input required name="tenant" type="text" value=""></label><label>Key<input required name="key" type="password" value=""></label><label>Integration<select name="route"><option>catalog</option><option>health</option></select></label><label>Requests per minute<input required name="quota" type="number" value="120"></label><button type="submit">Save tenant policy</button></form></aside></div>
+</main><script>
+function element(tag, text, parent) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  parent.append(el);
+  return el;
+}
+const metrics = document.querySelector('#metrics');
+const tables = document.querySelector('#tables');
+const feedback = document.querySelector('#feedback');
+async function refresh() {
+  const response = await fetch('/api/state');
+  if (!response.ok) throw new Error('Could not load dashboard');
+  const state = await response.json();
+  metrics.replaceChildren();
+  tables.replaceChildren();
+  for (const [label, value] of state.metrics) {
+    const tile = element('div', '', metrics);
+    tile.className = 'metric';
+    element('span', label, tile);
+    element('strong', value, tile);
+  }
+  for (const {title, headers, rows} of state.tables) {
+    const section = element('article', '', tables);
+    element('h2', title, section);
+    const table = element('table', '', section);
+    const header = table.createTHead().insertRow();
+    for (const label of headers) element('th', label, header).scope = 'col';
+    const body = table.createTBody();
+    for (const row of rows) {
+      const line = body.insertRow();
+      for (const value of row) element('td', value, line);
+    }
+  }
+}
+for (const form of document.forms) form.addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = form.querySelector('button');
+  button.disabled = true;
+  try {
+    const body = Object.fromEntries(new FormData(form));
+    body.action = form.dataset.action;
+    const response = await fetch('/api/action', {
+      method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body)
+    });
+    const result = await response.json();
+    feedback.textContent = result.message || result.error;
+    await refresh();
+  } catch (error) {
+    feedback.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+refresh().catch(error => {feedback.textContent = error.message});
+</script></body></html>
