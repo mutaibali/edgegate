@@ -34,6 +34,10 @@ flowchart LR
 
 The gateway dispatches to canned in-process catalog and health integrations. The localhost admin is a trusted demo surface. A production version would need admin authentication, network upstreams, and distributed quota state.
 
+## How it works
+
+When you send a request, the gateway looks up the tenant and checks the supplied key against the stored hash. It then checks the tenant’s request count for the current UTC minute. An accepted request increments the counter and dispatches to the configured local integration. Invalid credentials return HTTP 401, and requests over quota return HTTP 429.
+
 ## Test and benchmark
 
 ```sh
