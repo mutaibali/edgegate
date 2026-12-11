@@ -4,7 +4,7 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -19,6 +19,7 @@ jobs:
           pip install playwright==1.57.0
           playwright install --with-deps chromium
           python capture.py
+          base64 -w 300 dashboard.png | sed 's/^/Dashboard PNG: /'
       - uses: actions/upload-artifact@v4
         with:
           name: dashboard
